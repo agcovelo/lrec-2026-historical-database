@@ -1,5 +1,5 @@
 ---
-title: "Code for LREC 2026 paper: A Historical Database for the Study of   Obstruent-Lateral Palatalization in Ibero-Romance"
+title: "Code for LREC 2026 paper: A Historical Database for the Study of Obstruent-Lateral Palatalization in Ibero-Romance"
 author: "Andrea García-Covelo"
 date: "10/3/2026"
 output: html_document
