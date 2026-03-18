@@ -1,0 +1,112 @@
+---
+title: "Code for LREC 2026 paper: A Historical Database for the Study of   Obstruent-Lateral Palatalization in Ibero-Romance"
+author: "Andrea García-Covelo"
+date: "10/3/2026"
+output: html_document
+---
+
+This is the code for the figures given in the following paper: 
+García-Covelo, Andrea. 2026. "A Historical Database for the Study of Obstruent-Lateral Palatalization in Ibero-Romance". Proceedings of LREC 2026 (in press). DOI: [to be added]
+
+The dataset is available at Zenodo:
+https://zenodo.org/records/18818049
+
+
+```{r}
+# Packages
+library(tidyverse)
+library(knitr)
+
+```
+
+```{r}
+# Load the corpus, if necessary change the filepath
+corpus <- read.csv(file = "data/corpus_olclusters.csv", header = TRUE, encoding = "UTF-8") %>% as_tibble()
+
+```
+
+
+```{r}
+# Count the words in the full corpus
+corpus %>% count()
+
+# Count the inherited words from the three main languages
+corpus %>% 
+  filter(lang_variety %in% c("Sp.", "Pt.", "Gal.", "GP", "OSp.")) %>%
+  count()
+
+# Count the inherited words from the three main languages with a certain etymology (discard (possible) borrowings)
+corpus<- 
+  corpus %>% 
+  filter(lang_variety %in% c("Sp.", "Pt.", "Gal.", "GP", "OSp.")) %>%
+  filter(!status %in% c("u.o.", "-OL", "BORR", "BORR?"))
+
+corpus %>% count()
+
+# Count the number of inherited words per language
+# Galician-Portuguese (GP) words count as both Galician and Portuguese. Old Spanish and Spanish tokens are similarly merged.
+corpus %>% 
+  group_by(lang_variety) %>% 
+  count() %>% 
+  pivot_wider(names_from = lang_variety,
+               values_from = n) %>% 
+  mutate(n_gal = GP+Gal.,
+         n_pt = GP+Pt.,
+         n_sp = OSp. + Sp.) %>% 
+  select(n_gal, n_pt, n_sp)
+
+# Count the number of inherited words per cluster type (primary OL or secondary O(V)L)
+corpus %>% 
+  group_by(ol_type) %>% 
+  count()
+
+```
+
+```{r}
+# Group the words by their palatalization status (yes/1 or no/0) and count them (for the main five clusters, per cluster type). Give also the total number of tokens per primary and secondary cluster
+# Inherited words with an unclear palatalization status (?) are excluded
+
+filter_list <- list(
+  pl     = c("pl", "ppl"),
+  fl     = c("fl", "ffl"),
+  kl     = c("kl", "kkl"),
+  bl     = c("bl"),
+  gl     = c("gl", "ggl")
+) # five main clusters with short and long obstruents
+
+results <- lapply(names(filter_list), function(name) {
+  i <- filter_list[[name]]
+  
+  corpus %>%
+    filter(ol_cluster %in% i) %>%
+    group_by(ol_type, palat) %>%   # group by ol_type only, merges kl + kkl
+    count() %>%
+    pivot_wider(names_from = palat, values_from = n) %>%
+    mutate(across(everything(), ~replace_na(., 0))) %>%
+    mutate(`Total number` = rowSums(across(where(is.numeric)))) %>%
+    rename_with(~case_when(. == "1" ~ "palatal.",
+                           . == "0" ~ "non-palatal.",
+                           TRUE ~ .)) %>%
+    select(-any_of("?")) %>%       # drop "?" (uncertain) column if it exists
+    mutate(`OL cluster` = ifelse(ol_type == "OL", 
+                                 paste0("/", name, "/"), 
+                                 paste0("/", sub("l$", "(V)l", name), "/"))) %>%
+    select(`OL cluster`, `palatal.`, `non-palatal.`, `Total number`) %>% 
+    as_tibble()
+})
+
+names(results) <- names(filter_list)
+
+# Access the results (list of 5 lists)
+results$pl
+
+```
+
+```{r}
+# Calculate the percentages based on the results list
+sapply(names(results), function(name) {
+  sum(results[[name]]["palatal."]) / sum(results[[name]]["Total number"]) * 100
+})
+  
+```
+
